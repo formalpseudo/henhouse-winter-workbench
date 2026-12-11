@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>鸡舍冬季通风</title>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<header><div class="header-inner"><h1>鸡舍冬季通风</h1><a href="results/index.html">历史工况</a></div></header>
+<main>
+  <form id="settings" class="panel">
+    <h2>设置工况</h2>
+    <label for="climate">室外气候</label><select id="climate"></select>
+    <div id="weather-fields" class="fields"></div>
+    <fieldset><legend>小窗</legend><div id="window-fields" class="fields"></div></fieldset>
+    <fieldset><legend>风机</legend>
+      <label for="layout">开启方式</label><select id="layout"></select>
+      <div class="fan-grid" id="fans" aria-label="风机布置"></div><output id="fan-count"></output>
+    </fieldset>
+    <div class="actions"><button type="submit" id="solve">计算</button><button type="button" id="reset">恢复默认</button></div>
+  </form>
+  <section id="result" class="panel" aria-labelledby="result-title">
+    <div class="section-head"><h2 id="result-title">计算结果</h2><button type="button" id="download" disabled>导出 CSV</button></div>
+    <p class="method">分区网络估算 · 540 个计算单元</p>
+    <p id="run-status" role="status"></p>
+    <dl id="metrics" class="metrics"></dl>
+    <div class="view-options">
+      <label>物理量<select id="variable"><option>风速</option><option>温度</option><option>相对湿度</option><option>静压</option></select></label>
+      <label>切面<select id="orientation"><option value="plan">水平</option><option value="cross">横向</option><option value="length">纵向</option></select></label>
+      <label>位置<select id="section"></select></label>
+    </div>
+    <figure>
+      <figcaption id="caption"></figcaption>
+      <canvas id="field" width="720" height="300" role="img" aria-label="切面分布图"></canvas>
+      <div class="axis" id="sides"><span></span><span></span></div>
+      <div class="scale" aria-hidden="true"></div><div class="axis" id="limits"><span></span><span></span></div>
+    </figure>
+  </section>
+</main>
+</body>
+</html>

@@ -24,6 +24,8 @@ try:
     if hashlib.sha256((app/'boot.py').read_bytes()).hexdigest()!=digest:raise RuntimeError('release mismatch')
 finally:
     shutil.rmtree(temp,ignore_errors=True)
+os.environ['CFD_AUTH']=Path('/etc/secrets/auth_key').read_text().strip()
+os.environ['PACKAGE_KEY']=Path('/etc/secrets/package_key').read_text().strip()
 os.chdir(app)
 os.execv('/usr/bin/python3',['python3','-u','boot.py'])
 

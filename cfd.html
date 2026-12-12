@@ -6,7 +6,7 @@
 <meta name="referrer" content="no-referrer">
 <title>鸡舍通风计算</title>
 <link rel="stylesheet" href="cfd.css?v=1">
-<script src="cfd.js?v=1" type="module"></script>
+<script src="cfd.js?v=2" type="module"></script>
 </head>
 <body>
 <header><div><strong>舍内环境工作台</strong><nav><a href="./">工况设计</a><a href="network.html">分区计算</a><a href="results/index.html">历史工况</a></nav></div></header>
@@ -42,7 +42,7 @@
 <div id="selectors">
 <select id="variable" aria-label="物理量"><option>风速</option><option>温度</option><option>相对湿度</option><option>静压</option></select>
 <select id="dir" aria-label="方向"><option value="cross">横截面</option><option value="longitudinal">纵截面</option><option value="plan">水平面</option></select>
-<select id="pos" aria-label="位置"></select>
+<select id="pos" aria-label="位置"><option value="1">中间</option></select>
 </div>
 <img id="plot" alt="截面云图" hidden>
 <div class="buttons"><button id="image">保存云图</button><button id="export">导出数据</button><button id="log">求解日志</button></div>

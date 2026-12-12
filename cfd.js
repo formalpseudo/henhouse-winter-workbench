@@ -95,6 +95,7 @@ function fill(p){
 }
 document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>fill(defaults(b.dataset.s)));
 fill(defaults(season));
+if(location.search.includes('batch'))$('batch').scrollIntoView();
 if(location.search.includes('design')){
  const pick=JSON.parse(stored('foamDesign')||'null');
  if(pick){
@@ -173,18 +174,22 @@ let cutOrder=0;
 async function changeCut(){
  if(!current)return;
  const dir=$('dir').value,entry=selected(),seq=++cutOrder;
+ const i=+$('pos').value,j=fields.indexOf($('variable').value),key=dir+'-'+i+'-'+j;
  $('plot').hidden=true;activeCut=null;$('image').disabled=true;text('message','载入截面');
  try{
-  const data=cuts[dir]||(await api({op:'slice',job:entry.job,direction:dir})).items;
+  const data=cuts[key]||await api({op:'plane',job:entry.job,direction:dir,i,j});
   if(seq!==cutOrder||entry!==selected())return;
-  cuts[dir]=data;
-  $('pos').replaceChildren(...data.map((v,i)=>new Option(v.pos+' m',i)));
-  $('pos').value='1';text('message','');activeCut=data;draw();
+  cuts[key]=data;
+  $('pos').replaceChildren(...data.positions.map((v,i)=>new Option(v+' m',i)));
+  $('pos').value=String(i);text('message','');
+  const samples=Uint8Array.from(atob(data.raw),c=>c.charCodeAt(0));
+  const grid=Array.from({length:samples.length/data.width},(_,row)=>Array.from(samples.subarray(row*data.width,(row+1)*data.width),b=>data.lo+b*(data.hi-data.lo)/255));
+  activeCut={pos:data.positions[i],grid};draw();
  }catch(e){text('message',e.message)}
 }
 function draw(){
  if(!current||!activeCut)return;
- const k=fields.indexOf($('variable').value),slice=activeCut[+$('pos').value],a=slice.data[k],v=a.flat(),lo=Math.min(...v),hi=Math.max(...v);
+ const k=fields.indexOf($('variable').value),slice=activeCut,a=slice.grid,v=a.flat(),lo=Math.min(...v),hi=Math.max(...v);
  const dir=$('dir').value,palette=config.palettes[codes[k]];
  const canvas=document.createElement('canvas');canvas.width=1200;canvas.height=690;
  const ctx=canvas.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,1200,690);
@@ -212,12 +217,16 @@ function draw(){
   const b=t.createTBody();[2,1,0].forEach(i=>{const tr=b.insertRow();tr.insertCell().textContent=['下部','中部','上部'][i];for(let j=0;j<3;j++)tr.insertCell().textContent=fmt(current.zones[i*3+j][k],k)});
  }
 }
-$('dir').onchange=changeCut;$('pos').onchange=$('variable').onchange=draw;
+$('dir').onchange=changeCut;$('pos').onchange=$('variable').onchange=changeCut;
 $('image').onclick=()=>{const a=document.createElement('a');a.href=$('plot').src;a.download=seasons[current.inputs.season]+$('variable').value+$('dir').selectedOptions[0].text+$('pos').selectedOptions[0].text+'.png';a.click()};
 $('export').onclick=()=>{
  const a=current;const rows=[['季节','步数','残差达标','排风量 m3/s','进排风差 %'],[seasons[a.inputs.season],a.steps,a.passed?'是':'否',a.qo,a.imbalance],[],['区域','温度 °C','相对湿度 %','风速 m/s','静压 Pa'],['体积平均',...a.means],...a.zones.map((z,i)=>[['下部','中部','上部'][Math.floor(i/3)]+['湿帘端','中段','风机端'][i%3],...z]),[],...Object.entries(a.inputs).map(([k,v])=>[params[k]?.[0]||k,Array.isArray(v)?v.join(' '):v])];
- if(activeCut)rows.push([],[$('dir').selectedOptions[0].text,$('pos').selectedOptions[0].text,$('variable').value],...activeCut[+$('pos').value].data[fields.indexOf($('variable').value)]);
+ if(activeCut)rows.push([],[$('dir').selectedOptions[0].text,$('pos').selectedOptions[0].text,$('variable').value,'云图色阶近似值'],...activeCut.grid);
  save('\uFEFF'+rows.map(v=>v.join(',')).join('\r\n'),'通风结果.csv','text/csv;charset=utf-8');
 };
-$('log').onclick=async()=>{try{text('message','读取中');let r=await api({op:'log',job:selected().job});save(r.text,'求解日志.txt','text/plain');text('message','')}catch(e){text('message',e.message)}};
+$('log').onclick=async()=>{try{text('message','读取中');let r=await api({op:'log',job:selected().job,gzip:true});
+ if(r.zip){const bytes=Uint8Array.from(atob(r.zip),c=>c.charCodeAt(0));
+ if(!window.DecompressionStream){save(bytes,'求解日志.txt.gz','application/gzip');text('message','');return}
+ r.text=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text()}
+ save(r.text,'求解日志.txt','text/plain');text('message','')}catch(e){text('message',e.message)}};
 populate();connect().then(()=>{if(base&&jobs.length)view()});

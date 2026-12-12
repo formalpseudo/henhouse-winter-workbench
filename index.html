@@ -1,44 +1,191 @@
-<!doctype html>
+<!DOCTYPE html>
+
 <html lang="zh-CN">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light">
-<title>鸡舍冬季通风</title>
-<link rel="stylesheet" href="style.css">
-<script type="module" src="app.js"></script>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1" name="viewport"/>
+<title>舍内环境工作台</title>
+<link href="workbench.css?v=1212" rel="stylesheet"/>
 </head>
 <body>
-<header><div class="header-inner"><h1>鸡舍冬季通风</h1><a href="results/index.html">历史工况</a></div></header>
+<div class="shell">
+<aside class="sidebar">
+<div class="brand">
+<div><strong>舍内环境工作台</strong></div>
+</div>
+<nav aria-label="主导航">
+<button class="nav-item active" data-view="design">工况设计</button>
+<button class="nav-item" data-view="winter">冬季</button>
+<button class="nav-item" data-view="summer">夏季</button>
+<button class="nav-item" data-view="transition">过渡季</button>
+<button class="nav-item" data-view="temperature">温度</button>
+<button class="nav-item" data-view="humidity">湿度</button>
+<button class="nav-item" data-view="velocity">速度</button>
+<button class="nav-item" data-view="comfort">舒适性</button>
+<button class="nav-item" data-view="uniformity">九区均匀性</button>
+</nav>
+<div class="sidebar-foot"><a href="network.html">冬季分区计算</a><a href="results/index.html">历史工况</a><a href="results/工况.xlsx">Excel 总表</a><a href="results/操作.pdf">操作手册</a></div>
+</aside>
 <main>
-  <form id="settings" class="panel">
-    <h2>设置工况</h2>
-    <label for="climate">室外气候</label><select id="climate"></select>
-    <div id="weather-fields" class="fields"></div>
-    <fieldset><legend>小窗</legend><div id="window-fields" class="fields"></div></fieldset>
-    <fieldset><legend>风机</legend>
-      <label for="layout">开启方式</label><select id="layout"></select>
-      <div class="fan-grid" id="fans" aria-label="风机布置"></div><output id="fan-count"></output>
-    </fieldset>
-    <div class="actions"><button type="submit" id="solve">计算</button><button type="button" id="reset">恢复默认</button></div>
-  </form>
-  <section id="result" class="panel" aria-labelledby="result-title">
-    <div class="section-head"><h2 id="result-title">计算结果</h2><button type="button" id="download" disabled>导出 CSV</button></div>
-    <p class="method">分区网络估算 · 540 个计算单元</p>
-    <p id="run-status" role="status"></p>
-    <dl id="metrics" class="metrics"></dl>
-    <div class="view-options">
-      <label>物理量<select id="variable"><option>风速</option><option>温度</option><option>相对湿度</option><option>静压</option></select></label>
-      <label>切面<select id="orientation"><option value="plan">水平</option><option value="cross">横向</option><option value="length">纵向</option></select></label>
-      <label>位置<select id="section"></select></label>
-    </div>
-    <figure>
-      <figcaption id="caption"></figcaption>
-      <canvas id="field" width="720" height="300" role="img" aria-label="切面分布图"></canvas>
-      <div class="axis" id="sides"><span></span><span></span></div>
-      <div class="scale" aria-hidden="true"></div><div class="axis" id="limits"><span></span><span></span></div>
-    </figure>
-  </section>
+<header class="topbar">
+<div>
+<h1 id="viewTitle">工况设计</h1>
+</div>
+<div class="status-stack">
+<span class="status-pill preview" id="resultLevel">工程预览</span>
+
+</div>
+</header>
+<section class="view active" id="designView"><div class="jump"><a href="#project">项目几何</a><a href="#physical">季节参数</a><a href="#runner">保存与运行</a></div>
+<div class="step-card"><h2>载入冬季工况</h2>
+<div class="form-grid three" id="choices"><label>地区<select id="region"></select></label><label>小窗<select id="window"></select></label><label>风机<select id="pattern"></select></label></div><div class="button-row"><label>工况编号 <input autocapitalize="characters" autocomplete="off" id="winterCode" maxlength="12" value="E1-W01-F1"/></label>
+<button class="secondary" id="loadWinter" type="button">载入参数</button><span id="presetStatus" role="status"></span></div>
+<div class="button-row"><button class="secondary" id="winterNetwork" type="button">复算分区网络</button><a href="network.html" id="more">查看分区图</a><span id="networkOutput" role="status"></span></div></div>
+<div class="step-card" data-step="1" id="project"><details><summary><h2>项目与几何</h2></summary>
+
+<div class="form-grid four">
+<label>项目类型<select id="projectType"><option value="henhouse">鸡舍</option><option value="human_building">人居建筑</option></select></label>
+<label>几何模式<select id="shapeMode"><option value="irregular_mesh">导入不规则几何/网格</option><option value="rectangular">参数化长方体</option><option value="trapezoid">参数化梯形</option></select></label>
+<label class="span-2">几何文件<input autocomplete="off" id="geometryFile" readonly="" spellcheck="false" value="mesh/model-1.stl"/></label><label class="span-2">本机几何或边界文件<input autocomplete="off" id="localFile" type="file"/></label>
+<label>源文件单位<select id="geometryUnits"><option value="mm">mm</option><option value="m">m</option><option value="cm">cm</option></select></label>
+<label>鸡舍长度 (m)<input autocomplete="off" id="lengthM" step="any" type="number" value="108.15"/></label>
+<label>鸡舍宽度 (m)<input autocomplete="off" id="widthM" step="any" type="number" value="15.8"/></label>
+<label>最高点 (m)<input autocomplete="off" id="heightM" step="any" type="number" value="9.115"/></label>
+</div>
+<div class="button-row"><button class="primary" id="inspectGeometry">检查并显示几何</button><button class="ghost" id="resetMesh">恢复默认模型</button><span class="inline-status" id="geometryStatus"></span></div>
+<div class="geometry-layout">
+<figure class="geometry-preview"><img alt="几何预览" id="geometryImage"/><figcaption id="geometryCaption"></figcaption><button class="secondary" hidden="" id="useDims">采用识别尺寸</button></figure>
+<div>
+<h3>格式与求解资格</h3>
+<div class="fact-list" id="geometryFacts"></div>
+<h3>命名区域 /名称</h3>
+<div class="patch-list empty" id="patchInventory">无命名边界</div>
+</div>
+</div>
+</details></div>
+<div class="step-card" data-step="2" id="physical"><details open=""><summary><h2>季节与物理设置</h2></summary>
+
+<div aria-label="季节" class="season-switch" role="group">
+<button class="active" data-season="winter">冬季</button>
+<button data-season="summer">夏季</button>
+<button data-season="transition">过渡季</button>
+</div><div class="jump" id="parts"><a href="#windowPanel">小窗</a><a href="#fanPanel">风机</a><a href="#padPanel">湿帘</a><a href="#birds">鸡群</a></div>
+<input autocomplete="off" id="season" type="hidden" value="winter"/>
+<div id="henhousePanels">
+<div class="form-section">
+<div class="section-title"><h3>进出风口</h3></div>
+<div class="form-grid three">
+<label>小窗入口名称<input autocomplete="off" id="windowPatches" value="window-01, window-02, window-03, window-04"/></label>
+<label>湿帘入口名称<input autocomplete="off" id="padPatches" value="pad-end-01, pad-left-01"/></label>
+<label>出口名称<input autocomplete="off" id="outletPatches" value="outlet-01, outlet-02"/></label>
+<label>入口温度 (°C)<input autocomplete="off" id="inletTemp" step="any" type="number" value="5"/></label>
+<label>入口相对湿度 (%)<input autocomplete="off" id="inletRh" step="any" type="number" value="70"/></label>
+<label>墙面温度 (°C)<input autocomplete="off" id="wallTemp" step="any" type="number" value="21.5"/></label>
+</div>
+</div>
+<div class="form-section" id="windowPanel">
+<div class="section-title"><h3>小窗与弧形导流组件</h3></div>
+<div class="form-grid four">
+<label>小窗宽度 (m)<input autocomplete="off" id="windowWidth" step="any" type="number" value="0.8"/></label>
+<label>小窗高度 (m)<input autocomplete="off" id="windowHeight" step="any" type="number" value="0.5"/></label>
+<label>开启角 (°)<input autocomplete="off" id="openingAngle" step="any" type="number" value="45"/></label>
+<label>最大开启角 (°)<input autocomplete="off" id="maxOpeningAngle" step="any" type="number" value="60"/></label>
+<label>送风角 (°)<input autocomplete="off" id="supplyAngle" step="any" type="number" value="30"/></label>
+<label>导流板角度 (°)<input autocomplete="off" id="deflectorAngle" step="any" type="number" value="30"/></label>
+<label>窗顶至檐口 (m)<input autocomplete="off" id="topToEave" step="any" type="number" value="0.18"/></label>
+<label>弧形遮罩下伸 (m)<input autocomplete="off" id="shadeExtension" step="any" type="number" value="0.2"/></label>
+</div>
+</div>
+<div class="form-section" id="fanPanel">
+<div class="section-title"><h3>内部风机面</h3><span id="fanModeLabel">冬季固定压跃</span></div>
+<div class="form-grid four">
+<label class="span-2">可用风机名称<input autocomplete="off" id="fanPatches" value="fan-01, fan-02, fan-03, fan-04"/></label>
+<label class="span-2">开启组合（分号分组）<input autocomplete="off" id="fanActiveSets" value="fan-02"/></label>
+<label>单台额定流量 (m³/h)<input autocomplete="off" id="fanFlow" step="any" type="number" value="36000"/></label>
+<label>单台面积 (m²)<input autocomplete="off" id="fanArea" step="any" type="number" value="1.2"/></label>
+<label>转速比（逗号分组）<input autocomplete="off" id="speedRatio" value="0.55"/></label>
+<label>布置墙面<select id="fanWalls" multiple=""><option selected="" value="end_wall">端墙</option><option selected="" value="left_side">左侧墙</option><option value="right_side">右侧墙</option><option value="roof">屋顶</option></select></label>
+<label id="pressureJumpField">固定压跃 (Pa)<input autocomplete="off" id="pressureJump" step="any" type="number" value="-25"/></label>
+<label class="span-2" id="pqCurveField">P–Q 曲线 [Pa,m³/s]<textarea autocomplete="off" id="pqCurve" rows="3">0,12
+30,10
+60,6</textarea></label>
+</div><div id="wallGrid"></div>
+</div>
+<div class="form-section" id="padPanel">
+<div class="section-title"><h3>湿帘多孔介质与供水</h3><span id="padModeLabel">夏季启用蒸发</span></div>
+<div class="form-grid four">
+<label>湿帘型号<select id="padMedia"><option value="7090">7090</option><option value="7060">7060</option><option value="custom">自定义</option></select></label>
+<label>有效开启比例<input autocomplete="off" id="padOpenFraction" value="1.0"/></label>
+<label>水温 (°C)<input autocomplete="off" id="waterTemp" value="24"/></label>
+<label id="waterStrategyField">供水工况<select id="waterStrategy"><option value="continuous">连续供水</option><option value="short_cycle">短周期：开20 s / 停180 s</option><option value="medium_cycle">中周期：开40 s / 停720 s</option><option value="long_cycle">长周期：开60 s / 停60 s</option><option value="custom">自定义秒数</option></select></label>
+<label>粘性阻力 XYZ (1/m²)<input autocomplete="off" id="viscousXYZ" value="2000, 1000000, 1000000"/></label>
+<label>惯性阻力 XYZ (1/m)<input autocomplete="off" id="inertialXYZ" value="129, 10000, 10000"/></label>
+<label class="custom-water">自定义开启 (s)<input autocomplete="off" id="waterOn" step="any" type="number" value="60"/></label>
+<label class="custom-water">自定义停止 (s)<input autocomplete="off" id="waterOff" step="any" type="number" value="120"/></label>
+</div>
+</div>
+<div class="form-section" id="birds">
+<div class="section-title"><h3>鸡群、鸡笼与统计区</h3></div>
+<div class="form-grid four">
+<label>鸡只数量<input autocomplete="off" id="birdCount" step="any" type="number" value="12000"/></label>
+<label>单只发热 (W)<input autocomplete="off" id="birdHeat" step="any" type="number" value="8"/></label>
+<label>鸡笼列数<input autocomplete="off" id="cageColumns" step="any" type="number" value="5"/></label>
+<label>鸡笼层数<input autocomplete="off" id="cageTiers" step="any" type="number" value="8"/></label>
+</div>
+</div>
+</div>
+<div hidden="" id="humanPanels">
+<div class="form-section">
+<div class="section-title"><h3>室外域与风剖面</h3></div>
+<div class="form-grid four">
+<label>参考风速 (m/s)<input autocomplete="off" id="humanWindSpeed" value="3"/></label>
+<label>参考高度 (m)<input autocomplete="off" id="referenceHeight" value="10"/></label>
+<label>风剖面<select id="windProfile"><option value="power_law">幂律</option><option value="log_law">对数律</option></select></label>
+<label>幂律指数 α<input autocomplete="off" id="powerAlpha" value="0.16"/></label>
+<label>上游延伸 (m)<input autocomplete="off" id="upwindFetch" value="30"/></label>
+<label>下游延伸 (m)<input autocomplete="off" id="downwindFetch" value="60"/></label>
+<label>侧向延伸 (m)<input autocomplete="off" id="sideMargin" value="20"/></label>
+<label>室外域高度 (m)<input autocomplete="off" id="outdoorHeight" value="18"/></label>
+</div>
+</div>
+</div>
+</details></div>
+<div class="step-card" data-step="3" id="runner"><details open=""><summary><h2>保存、预览与运行</h2></summary>
+
+<div class="form-grid four">
+<label>设计名称<input autocomplete="off" id="designName" spellcheck="false" value="通风方案"/></label>
+<label>运行模式<select id="runMode"><option value="engineering_preview">工程预览</option><option value="formal_cfd">OpenFOAM 正式计算</option></select></label>
+<label>最大工况数<input autocomplete="off" id="maxCases" min="1" placeholder="留空=全部" step="any" type="number"/></label>
+<label>求解迭代数<input autocomplete="off" id="iterations" min="1" step="any" type="number" value="300"/></label>
+</div>
+<div class="button-row">
+<button class="secondary" id="saveDesign">保存并预览工况</button>
+<button class="primary" id="startRun">运行当前季节</button>
+<button class="ghost" id="runAllSeasons">运行三季默认工况</button>
+<span class="inline-status" id="runStatus" role="status"></span>
+</div><div class="button-row"><select aria-label="已存方案" id="saved"><option value="">已存方案</option></select><button class="secondary" id="restore">载入方案</button><button class="ghost" id="exportDesign">导出参数</button><label class="ghost file">导入参数<input accept=".json" autocomplete="off" hidden="" id="importDesign" type="file"/></label></div>
+<div id="designWarnings"></div>
+<div class="table-wrap"><table id="previewTable"><thead></thead><tbody></tbody></table></div>
+</details></div>
+<div class="quick"><button class="ghost" id="toTop">返回顶部</button><button class="secondary" id="toRun">保存与运行</button><button class="primary" id="compute">运行本季</button></div></section>
+<section class="view" id="resultsView">
+<div class="result-source" id="resultNotice"></div>
+<div class="metric-grid" id="metricCards"></div>
+<div class="results-toolbar">
+<label>工况<select id="caseSelect"></select></label>
+<label id="fieldFilterWrap">云图字段<select id="fieldFilter"><option value="temperature">温度</option><option value="humidity">相对湿度</option><option value="velocity">速度</option><option value="pressure">静压</option></select></label>
+<label id="viewFilterWrap">剖面<select id="viewFilter"><option value="longitudinal">纵剖面</option><option value="cross">横剖面</option><option value="plan">鸡只高度平面</option></select></label>
+<button class="secondary" id="refreshResults">刷新</button>
+</div><div class="button-row downloads"><button class="secondary" id="exportTable">导出结果</button><button class="secondary" id="exportRegions">导出九区</button><button class="secondary" id="exportPlot">保存云图</button></div>
+<div class="cloud-panel" id="cloudMapPanel"></div>
+<div class="table-card">
+<div class="section-title"><h2 id="tableTitle">结果明细</h2><span id="rowCount"></span></div>
+<div class="table-wrap"><table id="resultsTable"><thead></thead><tbody></tbody></table></div>
+</div>
+</section>
 </main>
+</div>
+<div aria-live="polite" id="toast" role="status"></div>
+<script src="workbench.js?v=1212" type="module"></script>
 </body>
 </html>

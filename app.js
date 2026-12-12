@@ -187,3 +187,16 @@ ui.variable.value='风速';
 reset();
 positionOptions();
 calculate();
+
+import {config} from './constants.js';
+const code=new URLSearchParams(location.search).get('case');
+if(/^E[1-4]-W\d{2}-F[1-5]$/.test(code)){
+ const [e,w,f]=code.split('-');
+ if(config.windows[w]){
+  ui.climate.value=e;ui.layout.value=f;updateWeather();useLayout();
+  windowFields.forEach((el,i)=>el.value=config.windows[w][i]);
+  document.querySelector('a[href="./"]').href='./?case='+code;
+  document.querySelector('a[href="results/index.html"]').href='results/index.html?case='+code;
+  calculate();
+ }
+}

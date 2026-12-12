@@ -42,11 +42,14 @@ async function send(url,data,ms=30000){
  const unpacked=await crypto.subtle.decrypt({name:'AES-GCM',iv:raw.slice(0,12),additionalData:iv},aes,raw.slice(12));
  return JSON.parse(dec.decode(unpacked));
 }
+let leaving=false;
+window.addEventListener('pagehide',()=>{leaving=true;clearTimeout(timer)});
+window.addEventListener('pageshow',e=>{leaving=false;if(e.persisted)connect().then(()=>{if(base&&jobs.length)view()})});
 async function api(data){
  if(!token)throw Error('请扫描求解二维码');
  let result;
  try{if(!base)await connect();if(!base)throw Error();result=await send(base,data)}
- catch{base='';await connect();if(!base)throw Error('暂时无法连接求解主机');result=await send(base,data)}
+ catch{if(leaving)throw Error('页面已关闭');base='';await connect();if(!base)throw Error('暂时无法连接求解主机');result=await send(base,data)}
  if(result.error)throw Error(result.error);
  return result;
 }
@@ -105,10 +108,26 @@ fill(defaults(season));
 if(location.search.includes('batch'))$('batch').scrollIntoView();
 if(location.search.includes('design')){
  const pick=JSON.parse(stored('foamDesign')||'null');
- if(pick){
-  fill({...defaults(pick.season),...pick});
-  text('warning',pick.warning||'');
- }
+ if(pick?.choices?.length){
+  const list=pick.choices;
+  const load=i=>{
+   const {original,...cfg}=list[i];
+   fill({...defaults(pick.season),...cfg});
+   text('warning',!cfg.fans.length?original+' 无对应网格面，请点选端墙风机。':'使用邯郸鸡舍固定网格，请核对风机与边界条件。');
+  };
+  if(list.length>1){
+   $('variants').hidden=false;
+   list.forEach((p,i)=>$('variant').add(new Option((i+1)+'　'+p.original+'　转速比 '+p.speed,i)));
+   $('variant').onchange=()=>load(+$('variant').value);
+   if(list.every(p=>p.fans.length)){
+    $('runVariants').hidden=false;
+    text('runVariants','运行'+(pick.truncated?'前':'已载入的')+list.length+'组设计参数');
+    $('runVariants').onclick=()=>submit(false,list.map(({original,...cfg})=>({...defaults(cfg.season),...cfg})));
+   }
+   document.querySelectorAll('[data-s]').forEach(b=>b.addEventListener('click',()=>{$('variants').hidden=$('runVariants').hidden=true}));
+  }
+  load(0);
+ }else if(pick){fill({...defaults(pick.season),...pick});text('warning',pick.warning||'')}
 }
 const historyKey='foamHistory.v1';
 let jobs=[];try{jobs=JSON.parse(localStorage.getItem(historyKey)||'[]')}catch{}
@@ -118,12 +137,12 @@ function populate(index=0){
  if(!jobs.length){$('list').add(new Option('暂无记录',''));text('progress','选择工况后开始求解。')}
  $('list').selectedIndex=index;
 }
-async function submit(all=false){
+async function submit(all=false,design=null){
  if(!all&&!fans.size){text('warning','请选择风机');return}
  if(!all&&!$('model').reportValidity())return;
  const p={season,fans:[...fans].sort((a,b)=>a-b),...Object.fromEntries(keys.map(k=>[k,+$(k).value]))};
- const queue=all?Object.keys(seasons).map(s=>({...defaults(s),steps:p.steps})):[p];
- $('run').disabled=$('batch').disabled=true;text('warning','正在提交');
+ const queue=design|| (all?Object.keys(seasons).map(s=>({...defaults(s),steps:p.steps})):[p]);
+ $('runVariants').disabled=$('run').disabled=$('batch').disabled=true;text('warning','正在提交');
  try{
   for(const cfg of queue){
    const job=jobID(),reply=await api({op:'start',params:cfg,job});
@@ -134,7 +153,7 @@ async function submit(all=false){
   }
   text('warning','');$('jobs').scrollIntoView({block:'start'});await view();
  }catch(e){text('warning',e.message)}
- finally{$('run').disabled=$('batch').disabled=false}
+ finally{$('runVariants').disabled=$('run').disabled=$('batch').disabled=false}
 }
 $('model').onsubmit=e=>{e.preventDefault();submit()};
 $('batch').onclick=()=>submit(true);
@@ -245,4 +264,5 @@ $('log').onclick=async()=>{try{text('message','读取中');let r=await api({op:'
  if(!window.DecompressionStream){save(bytes,'求解日志.txt.gz','application/gzip');text('message','');return}
  r.text=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text()}
  save(r.text,'求解日志.txt','text/plain');text('message','')}catch(e){text('message',e.message)}};
+$('run').disabled=$('batch').disabled=false;
 populate();connect().then(()=>{if(base&&jobs.length)view()});

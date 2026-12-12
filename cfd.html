@@ -6,15 +6,16 @@
 <meta name="referrer" content="no-referrer">
 <title>鸡舍通风计算</title>
 <link rel="stylesheet" href="cfd.css?v=1">
-<script src="cfd.js?v=3" type="module"></script>
+<script src="cfd.js?v=4" type="module"></script>
 </head>
 <body>
-<header><div><strong>舍内环境工作台</strong><nav><a href="./">工况设计</a><a href="network.html">分区计算</a><a href="results/index.html">历史工况</a></nav></div></header>
+<header><div><strong>舍内环境工作台</strong><nav><a href="./?app=4">工况设计</a><a href="network.html">分区计算</a><a href="results/index.html">历史工况</a></nav></div></header>
 <main>
 <div class="line"><h1>OpenFOAM 求解</h1><button id="connect">连接中</button></div>
 <p id="notice" role="status"></p>
 <div class="layout">
 <form id="model">
+<label hidden id="variants">设计组合<select id="variant"></select></label>
 <h2>邯郸鸡舍</h2>
 <p>RVT 网格　105 × 15.5 × 7.6 m　154,560 单元</p>
 <div class="seasons"><button type="button" data-s="winter">冬季</button><button type="button" data-s="summer">夏季</button><button type="button" data-s="transition">过渡季</button></div>
@@ -28,7 +29,8 @@
 <p>冬季小窗进风，夏季湿帘进风，过渡季按等效面积分流。窗洞固定，导流角改变竖向分量。湿帘采用入口温湿度折算。</p>
 <p>五列八层笼区显热占 75%，每只产湿 5 g/h。墙面恒温。稳态浮力流动与被动水汽输运，压力以参考单元为零点。</p>
 </details>
-<div id="actions"><button class="main" id="run" type="submit">开始求解</button><button type="button" id="batch">三季默认工况</button></div>
+<div id="actions"><button class="main" disabled id="run" type="submit">开始求解</button><button type="button" disabled id="batch">三季默认工况</button></div>
+<button hidden type="button" id="runVariants">运行全部组合</button>
 <p id="warning" role="alert"></p>
 </form>
 <section id="jobs">

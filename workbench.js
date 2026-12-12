@@ -547,7 +547,7 @@ function defaultRows(limit){
 async function runWorkflow(all=false){
   try{
     if($('runMode').value==='formal_cfd'){
-      if(all){location.href='cfd.html?batch';return}
+      if(all){location.href='cfd.html?batch&v=4';return}
       await formal();return;
     }
     const max=n('maxCases')||Infinity;
@@ -597,13 +597,23 @@ async function formal(){
  validate();
  const d=readForm(),f=d.fans,w=d.window_components,p=d.cooling_pad_model;
  const changes={season:state.season,temp:n('inletTemp'),rh:n('inletRh'),wall:n('wallTemp'),count:n('birdCount'),heat:n('birdHeat'),speed:f.speed_ratio[0],flow:n('fanFlow'),steps:n('iterations'),angle:n('openingAngle'),guide:n('deflectorAngle'),opening:n('padOpenFraction'),water:n('waterTemp'),duty:({continuous:1,short_cycle:.1,medium_cycle:40/760,long_cycle:.5,custom:p.custom_duty_cycle})[$('waterStrategy').value],media:Number($('padMedia').value)||7090};
- const selected=f.active_patch_sets[0].map(s=>/^fan-[1-4]-[1-9]$/.test(s)?Number(s[4]+s[6]):0);
- const messages=['使用邯郸鸡舍固定网格，请核对风机与边界条件'];
- if(selected.every(v=>v>=13&&v<=49&&![18,19].includes(v)))changes.fans=selected;
- else messages.push('原组合无法映射，已选用默认风机');
- if(f.speed_ratio.length>1||f.active_patch_sets.length>1)messages.push('载入首组参数');
- changes.warning=messages.join('。');
- sessionStorage.setItem('foamDesign',JSON.stringify(changes));location.href='cfd.html?design';
+ const groups=f.active_patch_sets.map(g=>g.map(name=>{
+   const m=/^fan[-_]?([1-4])[-_]([1-9])$/.exec(name);
+   return m?10*Number(m[1])+Number(m[2]):0;
+ }));
+ const choices=[];
+ const max=Math.min(n('maxCases')||12,12);
+ for(const group of groups){
+   const valid=group.length&&group.every(v=>v>=13&&![18,19].includes(v));
+   for(const speed of f.speed_ratio){
+     if(choices.length>=max)break;
+     choices.push({...changes,speed,fans:valid?group:[],original:f.active_patch_sets[groups.indexOf(group)].join(', ')});
+   }
+   if(choices.length>=max)break;
+ }
+ changes.choices=choices;
+ changes.truncated=groups.length*f.speed_ratio.length>choices.length;
+ sessionStorage.setItem('foamDesign',JSON.stringify(changes));location.href='cfd.html?design&v=4';
 }
 const shareBtn=document.createElement('button');
 shareBtn.className='secondary';shareBtn.textContent='分享结果';
@@ -616,3 +626,5 @@ if(navigator.share&&navigator.canShare){
    catch(e){if(e.name!=='AbortError')$('exportTable').click()}
  };
 }
+
+for(const id of ['runMode','startRun','runAllSeasons','saveDesign','compute','importDesign','exportDesign','restore'])$(id).disabled=false;

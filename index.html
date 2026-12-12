@@ -4,6 +4,7 @@
 <head>
 <meta charset="utf-8"/>
 <meta content="width=device-width, initial-scale=1" name="viewport"/>
+<link rel="modulepreload" href="season.js"/><link rel="modulepreload" href="constants.js"/><link rel="modulepreload" href="presets.js"/><link rel="modulepreload" href="visual.js"/>
 <title>舍内环境工作台</title>
 <link href="workbench.css?v=1212c" rel="stylesheet"/>
 </head>
@@ -154,20 +155,20 @@
 
 <div class="form-grid four">
 <label>设计名称<input autocomplete="off" id="designName" spellcheck="false" value="通风方案"/></label>
-<label>运行模式<select id="runMode"><option value="engineering_preview">工程预览</option><option value="formal_cfd">OpenFOAM 正式计算</option></select></label>
+<label>运行模式<select disabled id="runMode"><option value="engineering_preview">工程预览</option><option value="formal_cfd">OpenFOAM 正式计算</option></select></label>
 <label>最大工况数<input autocomplete="off" id="maxCases" min="1" placeholder="留空=全部" step="any" type="number"/></label>
 <label>求解迭代数<input autocomplete="off" id="iterations" min="1" step="any" type="number" value="300"/></label>
 </div>
 <div class="button-row">
-<button class="secondary" id="saveDesign">保存并预览工况</button>
-<button class="primary" id="startRun">运行当前季节</button>
-<button class="ghost" id="runAllSeasons">运行三季默认工况</button>
+<button class="secondary" disabled id="saveDesign">保存并预览工况</button>
+<button class="primary" disabled id="startRun">运行当前季节</button>
+<button class="ghost" disabled id="runAllSeasons">运行三季默认工况</button>
 <span class="inline-status" id="runStatus" role="status"></span>
-</div><div class="button-row"><select aria-label="已存方案" id="saved"><option value="">已存方案</option></select><button class="secondary" id="restore">载入方案</button><button class="ghost" id="exportDesign">导出参数</button><label class="ghost file">导入参数<input accept=".json" autocomplete="off" hidden="" id="importDesign" type="file"/></label></div>
+</div><div class="button-row"><select aria-label="已存方案" id="saved"><option value="">已存方案</option></select><button class="secondary" disabled id="restore">载入方案</button><button class="ghost" disabled id="exportDesign">导出参数</button><label class="ghost file">导入参数<input accept=".json" autocomplete="off" hidden="" disabled id="importDesign" type="file"/></label></div>
 <div id="designWarnings"></div>
 <div class="table-wrap"><table id="previewTable"><thead></thead><tbody></tbody></table></div>
 </details></div>
-<div class="quick"><button class="ghost" id="toTop">返回顶部</button><button class="secondary" id="toRun">保存与运行</button><button class="primary" id="compute">运行本季</button></div></section>
+<div class="quick"><button class="ghost" id="toTop">返回顶部</button><button class="secondary" id="toRun">保存与运行</button><button class="primary" disabled id="compute">运行本季</button></div></section>
 <section class="view" id="resultsView">
 <div class="result-source" id="resultNotice"></div>
 <div class="metric-grid" id="metricCards"></div>
@@ -186,6 +187,6 @@
 </main>
 </div>
 <div aria-live="polite" id="toast" role="status"></div>
-<script src="workbench.js?v=1212c" type="module"></script>
+<script src="workbench.js?v=1212d" type="module"></script>
 </body>
 </html>

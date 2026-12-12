@@ -240,3 +240,4 @@ select{height:44px}select[multiple]{height:auto}
 #resultsTable.zone th:first-child{width:17%}
 #resultsTable.zone td{font-variant-numeric:tabular-nums}
 }
+#toFoam{font-weight:bold} @media(max-width:520px){#toFoam{flex-basis:100%}}

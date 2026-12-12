@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>鸡舍通风计算</title>
+<link rel="stylesheet" href="cfd.css?v=1">
+<script src="cfd.js?v=1" type="module"></script>
+</head>
+<body>
+<header><div><strong>舍内环境工作台</strong><nav><a href="./">工况设计</a><a href="network.html">分区计算</a><a href="results/index.html">历史工况</a></nav></div></header>
+<main>
+<div class="line"><h1>OpenFOAM 求解</h1><button id="connect">连接中</button></div>
+<p id="notice" role="status"></p>
+<div class="layout">
+<form id="model">
+<h2>邯郸鸡舍</h2>
+<p>RVT 网格　105 × 15.5 × 7.6 m　154,560 单元</p>
+<div class="seasons"><button type="button" data-s="winter">冬季</button><button type="button" data-s="summer">夏季</button><button type="button" data-s="transition">过渡季</button></div>
+<div class="grid" id="air"></div>
+<div class="line"><h3>端墙风机</h3><output id="total"></output></div>
+<div id="fan"></div>
+<div class="grid" id="drives"></div>
+<details id="advanced"><summary>进风与鸡群</summary><div class="grid" id="boundary"></div></details>
+<details><summary>模型设置</summary>
+<p>原网格有 32 个风机面。按额定风量和转速比定流量，停机面封闭。风机位置沿用原工程补建面，风量为设计输入。</p>
+<p>冬季小窗进风，夏季湿帘进风，过渡季按等效面积分流。窗洞固定，导流角改变竖向分量。湿帘采用入口温湿度折算。</p>
+<p>五列八层笼区显热占 75%，每只产湿 5 g/h。墙面恒温。稳态浮力流动与被动水汽输运，压力以参考单元为零点。</p>
+</details>
+<div id="actions"><button class="main" id="run" type="submit">开始求解</button><button type="button" id="batch">三季默认工况</button></div>
+<p id="warning" role="alert"></p>
+</form>
+<section id="jobs">
+<div class="line"><h2>求解记录</h2><button id="refresh">刷新</button></div>
+<select aria-label="选择任务" id="list"></select>
+<p id="progress" role="status"></p>
+<progress id="bar" hidden></progress>
+<div id="result" hidden>
+<div class="line"><h3 id="balance">进排风量</h3><button id="restore">载入参数</button></div>
+<div class="cards" id="stats"></div>
+<div id="selectors">
+<select id="variable" aria-label="物理量"><option>风速</option><option>温度</option><option>相对湿度</option><option>静压</option></select>
+<select id="dir" aria-label="方向"><option value="cross">横截面</option><option value="longitudinal">纵截面</option><option value="plan">水平面</option></select>
+<select id="pos" aria-label="位置"></select>
+</div>
+<img id="plot" alt="截面云图" hidden>
+<div class="buttons"><button id="image">保存云图</button><button id="export">导出数据</button><button id="log">求解日志</button></div>
+<h3 id="zonesTitle">九区分布</h3><table id="zones"></table>
+<details><summary>残差与流量</summary><div id="quality"></div></details>
+<p id="input"></p>
+</div>
+<p id="message" role="alert"></p>
+</section>
+</div></main>
+</body></html>

@@ -547,7 +547,7 @@ function defaultRows(limit){
 async function runWorkflow(all=false){
   try{
     if($('runMode').value==='formal_cfd'){
-      if(all)throw Error('正式计算需按单个算例运行');
+      if(all){location.href='cfd.html?batch';return}
       await formal();return;
     }
     const max=n('maxCases')||Infinity;
@@ -581,7 +581,7 @@ $('exportRegions').onclick=()=>csv(state.rows.flatMap(r=>r.regions),['case_id','
 $('compute').onclick=()=>runWorkflow(false);
 $('toRun').onclick=()=>{$('runner').querySelector('details').open=true;$('runner').scrollIntoView()};
 $('toTop').onclick=()=>window.scrollTo(0,0);
-document.querySelectorAll('.jump a').forEach(a=>a.onclick=()=>{const block=$(a.hash.slice(1)).querySelector('details');if(block)block.open=true});
+document.querySelectorAll('.jump a[href^="#"]').forEach(a=>a.onclick=()=>{const block=$(a.hash.slice(1)).querySelector('details');if(block)block.open=true});
 const defaults=seasons.map(s=>{
   applySeason(s,true);
   const d=readForm();d.name='demo';if(s==='summer')d.cooling_pad_model.water_supply_strategy=['continuous','short_cycle','medium_cycle','long_cycle','custom'];
@@ -593,22 +593,17 @@ applySeason('winter',true);updateProjectType();showSaved();sync('E1-W01-F1');ins
 const code=new URLSearchParams(location.search).get('case');
 if(code){$('winterCode').value=code;loadWinter().catch(e=>toast(e.message,true))}
 async function formal(){
- const target=$('runStatus');
- if(!/^http:$/.test(location.protocol)||!/^((192\.168|10\.\d+|172\.(1[6-9]|2\d|3[01]))\.|127\.0\.0\.1$)/.test(location.hostname))throw Error('正式计算需连接运行 OpenFOAM 的工作台。可导出参数。');
- const get=async(opts={})=>{
-   const res=await fetch('./__solver/status',{cache:'no-store',...opts});
-   if(!res.ok)throw Error('本机未配置完整的 OpenFOAM 温湿度算例');
-   const data=await res.json();if(data.error)throw Error(data.error);return data;
- };
- const info=await get();
- if(!info.ready)throw Error('需完整温湿度算例和 OpenFOAM 环境');
- if(!window.confirm('运行主机预设算例 '+info.name+'？使用算例内的边界条件，表单参数仅随任务存档。'))return;
- const d=design();
- let result=await get({method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({season:state.season,config:d})});
- while(result.running){
-    target.textContent='OpenFOAM 计算中';await new Promise(r=>setTimeout(r,3000));result=await get();
- }
- target.textContent=result.done?'求解器已结束，请在主机核对残差与守恒':'计算未完成，请在主机查看日志';
+ if($('projectType').value!=='henhouse')throw Error('正式计算使用邯郸鸡舍原网格');
+ validate();
+ const d=readForm(),f=d.fans,w=d.window_components,p=d.cooling_pad_model;
+ const changes={season:state.season,temp:n('inletTemp'),rh:n('inletRh'),wall:n('wallTemp'),count:n('birdCount'),heat:n('birdHeat'),speed:f.speed_ratio[0],flow:n('fanFlow'),steps:n('iterations'),angle:n('openingAngle'),guide:n('deflectorAngle'),opening:n('padOpenFraction'),water:n('waterTemp'),duty:({continuous:1,short_cycle:.1,medium_cycle:40/760,long_cycle:.5,custom:p.custom_duty_cycle})[$('waterStrategy').value],media:Number($('padMedia').value)||7090};
+ const selected=f.active_patch_sets[0].map(s=>/^fan-[1-4]-[1-9]$/.test(s)?Number(s[4]+s[6]):0);
+ const messages=['使用邯郸鸡舍固定网格，请核对风机与边界条件'];
+ if(selected.every(v=>v>=13&&v<=49&&![18,19].includes(v)))changes.fans=selected;
+ else messages.push('原组合无法映射，已选用默认风机');
+ if(f.speed_ratio.length>1||f.active_patch_sets.length>1)messages.push('载入首组参数');
+ changes.warning=messages.join('。');
+ sessionStorage.setItem('foamDesign',JSON.stringify(changes));location.href='cfd.html?design';
 }
 const shareBtn=document.createElement('button');
 shareBtn.className='secondary';shareBtn.textContent='分享结果';

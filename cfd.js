@@ -11,30 +11,17 @@ let aes,base='',expire=0;
 const rand=n=>crypto.getRandomValues(new Uint8Array(n));
 const jobID=()=>[...rand(16)].map(n=>n.toString(16).padStart(2,'0')).join('');
 const enc=new TextEncoder(),dec=new TextDecoder();
-const repo='formalpseudo/henhouse-winter-workbench';
+
 async function fetchWithin(url,options={},ms=12000){
  const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),ms);
  try{const r=await fetch(url,{...options,cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:ctrl.signal});
  if(!r.ok)throw Error('连接失败');return new Uint8Array(await r.arrayBuffer())}finally{clearTimeout(timer)}
 }
+const endpoint='https://openfoam-production.up.railway.app';
 async function locate(){
- const sources=['https://raw.githubusercontent.com/'+repo+'/codex/cfd-address/relay.json?ts='+Math.floor(Date.now()/30000),'https://api.github.com/repos/'+repo+'/contents/relay.json?ref=codex%2Fcfd-address','./relay-initial.json?v=3'];
- const fetchURL=async i=>{
-  let info=JSON.parse(dec.decode(await fetchWithin(sources[i],{},5500)));
-  if(info.content)info=JSON.parse(atob(info.content));
-  if(!/^https:\/\/[a-z0-9-]+(?:\.app)?\.lhr\.life$/.test(info.address))throw Error();
-  return info.address;
- };
- const attempted=new Set();
- async function check(url){
-  if(!/^https:\/\/[a-z0-9-]+(?:\.app)?\.lhr\.life$/.test(url)||attempted.has(url))return false;
-  attempted.add(url);
-  try{const reply=await send(url,{op:'ping'},8500);if(reply.ready){base=url;expire=reply.expires;store('activeHost',url);return true}}catch{}
-  return false;
- }
- if(await check(stored('activeHost')))return;
- for(const i of [2,0,1]){try{if(await check(await fetchURL(i)))return}catch{}}
- throw Error('连接失败');
+ const r=await send(endpoint,{op:'ping'},95000);
+ if(!r.ready||!r.cloud||r.upload!==2)throw Error('求解端不可用');
+ expire=r.expires;base=endpoint;
 }
 async function send(url,data,ms=30000){
  const iv=rand(12),body=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:enc.encode('job')},aes,enc.encode(JSON.stringify(data))));
@@ -53,13 +40,14 @@ async function api(data){
  if(result.error)throw Error(result.error);
  return result;
 }
-async function connect(){
+let connecting;function connect(){if(!connecting)connecting=linkCloud().finally(()=>connecting=null);return connecting}
+async function linkCloud(){
  if(!token){text('connect','需要扫码');text('notice','请用求解二维码打开本页。');return}
  try{
-  text('connect','连接中');text('notice','');
+  text('connect','云端启动中');text('notice','');
   aes=await crypto.subtle.importKey('raw',Uint8Array.from(token.match(/../g),s=>parseInt(s,16)),'AES-GCM',false,['encrypt','decrypt']);
-  await locate();text('connect','主机在线');
- }catch{base='';text('connect','重新连接');text('notice','主机暂未连接，请点击重新连接。')}
+  await locate();text('connect','云端在线');
+ }catch{base='';text('connect','重新连接');text('notice','云端暂未连接，请稍后重试。')}
 }
 $('connect').onclick=()=>connect().then(()=>view());
 const params={
@@ -129,7 +117,7 @@ if(location.search.includes('design')){
   load(0);
  }else if(pick){fill({...defaults(pick.season),...pick});text('warning',pick.warning||'')}
 }
-const historyKey='foamHistory.v1';
+const historyKey='foamHistory.cloud.1';
 let jobs=[];try{jobs=JSON.parse(localStorage.getItem(historyKey)||'[]')}catch{}
 let timer,sequence=0,current=null,cuts={},activeCut=null;
 function populate(index=0){
@@ -266,3 +254,157 @@ $('log').onclick=async()=>{try{text('message','读取中');let r=await api({op:'
  save(r.text,'求解日志.txt','text/plain');text('message','')}catch(e){text('message',e.message)}};
 $('run').disabled=$('batch').disabled=false;
 populate();connect().then(()=>{if(base&&jobs.length)view()});
+
+
+let ownFile=null, staged='', ownTimer=0, currentOwn=null, route=0, jobHistory=[];
+try{jobHistory=JSON.parse(localStorage.getItem('cases2')||'[]')}catch{}
+const note=s=>text('ownMsg',s);
+const bytes=(...parts)=>{const b=new Uint8Array(parts.reduce((n,x)=>n+x.byteLength,0));let offset=0;for(const p of parts){b.set(p,offset);offset+=p.byteLength}return b};
+async function requestOwn(job,op,extra={},data=new Uint8Array()){
+ if(!token)throw Error('请先扫描求解二维码');
+ if(!aes||!base)await connect();
+ if(!base)throw Error('云端尚未连接，请稍后重试');
+ const iv=rand(12);
+ const msg=bytes(enc.encode(JSON.stringify({job,op,...extra})+'\n'),data);
+ const body=bytes(iv,new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:enc.encode('case2')},aes,msg)));
+ const raw=await fetchWithin(base+'/v2',{method:'POST',headers:{'Content-Type':'text/plain'},body},100000);
+ const clear=new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:raw.slice(0,12),additionalData:iv},aes,raw.slice(12)));
+ const end=clear.indexOf(10),out=JSON.parse(dec.decode(clear.subarray(0,end)));
+ if(out.error)throw Error(out.error);
+ out.data=clear.subarray(end+1);return out;
+}
+const ext=f=>f.name.split('.').pop().toLowerCase();
+function setOwn(f){
+ ownFile=f;staged='';++route;clearTimeout(ownTimer);currentOwn=null;
+ $('ownResults').hidden=$('ownBar').hidden=$('pickLabel').hidden=true;
+ const zip=f&&ext(f)==='zip';
+ $('customFields').hidden=!!zip;
+ $('customFields').querySelectorAll('input,select').forEach(el=>el.disabled=!!zip);
+ $('upload').required=!f;
+ text('filename',f?f.name+'　'+(f.size/1048576).toFixed(2)+' MB':'');
+ text('submitOwn',zip?'上传并检查':'上传并求解');
+ note('');
+}
+$('upload').onchange=e=>setOwn(e.target.files[0]);
+function progress(x,n){$('ownBar').hidden=false;$('ownBar').max=n;$('ownBar').value=x}
+function rememberOwn(){
+ jobHistory=jobHistory.slice(0,30);
+ try{localStorage.setItem('cases2',JSON.stringify(jobHistory))}catch{}
+ $('ownBox').hidden=$('ownDelete').hidden=!jobHistory.length;
+ $('myList').replaceChildren(...jobHistory.map((j,i)=>new Option(j.name+'　'+j.stamp,i)));
+}
+function chosen(){return jobHistory[+$('myList').value]}
+$('myJob').onsubmit=async e=>{
+ e.preventDefault();const file=ownFile;if(!file)return;
+ const fmt=ext(file),zip=fmt==='zip';
+ if(!['stl','obj','zip'].includes(fmt)||!file.size||file.size>(zip?64:12)*1048576){note('请检查文件格式与大小');return}
+ clearTimeout(ownTimer);++route;
+ $('submitOwn').disabled=$('upload').disabled=true;
+ try{
+  const id=staged||jobID();
+  if(!staged){
+   note('连接云端');let {offset}=await requestOwn(id,'new',{ext:fmt,size:file.size});
+   while(offset<file.size){
+    const b=new Uint8Array(await file.slice(offset,offset+786432).arrayBuffer());
+    note('上传中 '+Math.floor(offset/file.size*100)+'%');progress(offset,file.size);
+    let reply;
+    for(let i=0;i<3;i++){try{reply=await requestOwn(id,'send',{offset},b);break}catch(err){if(i===2)throw err}}
+    offset=reply.offset;
+   }
+   const {names}=await requestOwn(id,'inspect');staged=id;
+   if(zip){
+    $('pick').replaceChildren(...names.map((n,i)=>new Option(n,i)));
+    $('pickLabel').hidden=false;text('submitOwn','开始求解');
+    note('已识别 '+names.length+' 个算例');return
+   }
+  }
+  const val=k=>Number($(k).value);
+  const params={index:val('pick'),steps:val('customSteps'),resolution:val('resolution'),scale:val('scale'),side:val('side'),temp:val('customTemp'),wall:val('customWall'),speed:val('customSpeed'),rh:val('customRh')};
+  await requestOwn(id,'run',{params});
+  const name=file.name+(zip?'　'+$('pick').selectedOptions[0].text:'');
+  jobHistory.unshift({id,name,steps:params.steps,stamp:new Date().toLocaleTimeString('zh-CN',{hour12:false})});rememberOwn();
+  staged='';$('pickLabel').hidden=true;text('submitOwn',zip?'上传并检查':'上传并求解');$('ownBox').scrollIntoView({block:'start'});checkOwn();
+ }catch(err){note(err.message)}finally{$('submitOwn').disabled=$('upload').disabled=false;$('ownBar').hidden=true}
+};
+async function getOwnFile(item,name){
+ const buffers=[];let offset=0;
+ do{
+  const r=await requestOwn(item.id,'file',{name,offset});if(!r.data.length)throw Error('文件不完整');
+  buffers.push(r.data);offset+=r.data.length;if(offset>=r.size)break;
+  if(name!=='planes.json')progress(offset,r.size);
+ }while(true);
+ return new Blob(buffers,{type:name.endsWith('.zip')?'application/zip':name.endsWith('.csv')?'text/csv':'text/plain'});
+}
+async function checkOwn(){
+ clearTimeout(ownTimer);const item=chosen(),uid=++route;currentOwn=null;$('ownResults').hidden=true;
+ if(!item){note('');return}
+ note('读取中');
+ async function poll(){
+  if(uid!==route)return;
+  try{
+   const r=await requestOwn(item.id,'status');if(uid!==route)return;
+   if(r.status!=='done'){
+    note(r.status==='waiting'?'排队中':r.step?'求解中　'+r.step:'网格检查与求解中');
+    ownTimer=setTimeout(poll,4800);return;
+   }
+   note('读取截面');const views=JSON.parse(await (await getOwnFile(item,'planes.json')).text());if(uid!==route)return;
+   const info=r.result;currentOwn={info,views};
+   note(info.cells.toLocaleString()+' 单元　'+info.steps+' 步');text('ownSolver',info.solver);
+   $('ownCards').replaceChildren(...Object.entries(info.means).map(([k,v])=>{const box=document.createElement('div'),b=document.createElement('strong');box.textContent='平均'+k;b.textContent=v.toFixed(4);box.append(b);return box}));
+   text('ownRes',Object.entries(info.res).map(([k,v])=>k+'  '+v.toExponential(3)).join('\n'));
+   $('ownField').replaceChildren(...Object.keys(info.means).map((k,i)=>new Option(k,i)));
+   $('ownResults').hidden=false;ownPlot();
+  }catch(err){if(uid===route)note(err.message)}
+ }
+ await poll();
+}
+function ownPlot(){
+ if(!currentOwn)return;
+ const dir=$('ownPlane').selectedIndex,j=$('ownField').selectedIndex;
+ const views=currentOwn.views.slice(3*dir,3*dir+3),v=views[$('ownSlice').selectedIndex];
+ views.forEach((p,i)=>$('ownSlice').options[i].text=['X','Y','Z'][dir]+' = '+p.pos.toFixed(3)+' m');
+ const data=v.fields[j],valid=data.filter(x=>x!==null);
+ const cv=document.createElement('canvas');cv.width=1100;cv.height=715;
+ const c=cv.getContext('2d');c.fillStyle='white';c.fillRect(0,0,1100,715);
+ c.fillStyle='black';c.font='28px sans-serif';c.fillText($('ownField').selectedOptions[0].text,25,40);c.textAlign='right';c.fillText($('ownSlice').selectedOptions[0].text,1075,40);
+ const lo=Math.min(...valid),hi=Math.max(...valid);
+ const palette=config.palettes[['velocity','pressure','temperature','humidity'][j]];
+ if(valid.length){
+ data.forEach((x,i)=>{if(x==null)return;c.fillStyle=palette[Math.min(23,Math.floor(24*(x-lo)/Math.max(hi-lo,1e-12)))];c.fillRect(25+i%105*10,62+Math.floor(i/105)*10,10,10)});
+ palette.forEach((x,i)=>{c.fillStyle=x;c.fillRect(25+i*1050/24,636,1050/24+1,21)});
+ c.fillStyle='black';c.textAlign='left';c.fillText(lo.toFixed(4),25,696);c.textAlign='right';c.fillText(hi.toFixed(4),1075,696);
+ }else c.fillText('截面无流体单元',680,320);
+ $('ownPlot').src=cv.toDataURL();
+}
+for(const id of ['ownPlane','ownSlice','ownField'])$(id).onchange=ownPlot;
+$('ownImage').onclick=()=>{const a=document.createElement('a');a.download=$('ownField').selectedOptions[0].text.split(' ')[0]+$('ownPlane').selectedOptions[0].text+($('ownSlice').selectedIndex+1)+'.png';a.href=$('ownPlot').src;a.click()};
+for(const [id,name,label] of [['ownCsv','field.csv','全场数据.csv'],['ownZip','result.zip','求解算例.zip'],['ownLog','report.txt','求解日志.txt']])$(id).onclick=async()=>{
+ try{$(id).disabled=true;const blob=await getOwnFile(chosen(),name);save(blob,label,blob.type)}
+ catch(err){note(err.message)}finally{$('ownBar').hidden=true;$(id).disabled=false}
+};
+$('checkOwn').onclick=$('myList').onchange=checkOwn;
+$('ownDelete').onclick=async()=>{const item=chosen();if(!item||!confirm('删除此算例及其结果？'))return;
+ try{await requestOwn(item.id,'drop')}catch(err){if(!err.message.includes('清理')){note(err.message);return}}
+ jobHistory=jobHistory.filter(j=>j.id!==item.id);rememberOwn();checkOwn()
+};
+rememberOwn();
+if(location.search.includes('upload')){
+ $('importPanel').open=true;
+ if(jobHistory.length)checkOwn()
+}
+
+if(location.search.startsWith('?upload=')){
+ const id=new URLSearchParams(location.search).get('upload');
+ const req=indexedDB.open('workbenchFiles',1);
+ req.onsuccess=()=>{
+  const db=req.result;if(!db.objectStoreNames.contains('inputs'))return;
+  const t=db.transaction('inputs','readwrite'),store=t.objectStore('inputs'),get=store.get(id);
+  get.onsuccess=()=>{
+   const v=get.result;if(!v)return;store.delete(id);
+   setOwn(v.file);$('scale').value=({mm:'0.001',cm:'0.01',m:'1'})[v.units]||'1';
+   $('customTemp').value=v.temp;$('customRh').value=v.rh;$('customWall').value=v.wall;$('customSteps').value=v.steps;
+   history.replaceState(null,'',location.pathname+'?upload');
+  };
+  t.oncomplete=()=>db.close();
+ }
+}

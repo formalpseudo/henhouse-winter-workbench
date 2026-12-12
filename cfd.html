@@ -5,14 +5,52 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>鸡舍通风计算</title>
-<link rel="stylesheet" href="cfd.css?v=1">
-<script src="cfd.js?v=4" type="module"></script>
+<link rel="stylesheet" href="cfd.css?v=6">
+<script src="cfd.js?v=6" type="module"></script>
 </head>
 <body>
-<header><div><strong>舍内环境工作台</strong><nav><a href="./?app=4">工况设计</a><a href="network.html">分区计算</a><a href="results/index.html">历史工况</a></nav></div></header>
+<header><div><strong>舍内环境工作台</strong><nav><a href="./?app=6">工况设计</a><a href="network.html">分区计算</a><a href="results/index.html">历史工况</a></nav></div></header>
 <main>
 <div class="line"><h1>OpenFOAM 求解</h1><button id="connect">连接中</button></div>
 <p id="notice" role="status"></p>
+<section class="own" id="own">
+<details id="importPanel">
+<summary>上传模型与算例</summary>
+<form id="myJob">
+<label>封闭流体域 STL、OBJ 或 OpenFOAM 算例 ZIP<input id="upload" type="file" accept=".stl,.obj,.zip" required></label>
+<p id="filename"></p>
+<div class="grid" id="customFields">
+<label>模型单位<select id="scale"><option value="1">米</option><option value="0.001">毫米</option><option value="0.01">厘米</option></select></label>
+<label>最长方向网格数<input type="number" id="resolution" min="10" max="80" step="1" value="36" required></label>
+<label>进风方向<select id="side"><option value="0">X 正向</option><option value="1">X 负向</option><option value="2">Y 正向</option><option value="3">Y 负向</option><option value="4">Z 正向</option><option value="5">Z 负向</option></select></label>
+<label>入口风速 m/s<input id="customSpeed" type="number" min="0.05" max="15" step="any" value="1" required></label>
+<label>入口温度 °C<input id="customTemp" type="number" min="-35" max="50" step="any" value="25" required></label>
+<label>墙面温度 °C<input id="customWall" type="number" min="-15" max="55" step="any" value="28" required></label>
+<label>相对湿度 %<input id="customRh" type="number" min="1" max="100" step="any" value="55" required></label>
+</div>
+<label id="pickLabel" hidden>算例<select id="pick"></select></label>
+<label>求解步数<input id="customSteps" type="number" min="1" max="1000" value="100" step="1" required></label>
+<details><summary>文件与边界条件</summary>
+<p>STL、OBJ 最大 12 MB。使用封闭的空气体积，按体素划分。沿选定方向两端最外层的面设为入口和出口，其他面为恒温壁面。</p>
+<p>ZIP 最大 64 MB，限 ASCII 网格、18 万单元。需包含 0、constant/polyMesh 和 system。支持 simpleFoam、icoFoam、buoyantBoussinesqSimpleFoam 的常用边界。从 0 开始，以页面步数为准。禁用脚本与自定义库。</p>
+<p>仅上传有权提交到云端的资料。结果在服务休眠后可能清除，请及时下载。</p></details>
+<button class="main" type="submit" id="submitOwn">上传并求解</button>
+</form>
+<div id="ownBox" hidden><div class="line"><h3>我的算例</h3><button id="checkOwn">刷新</button></div>
+<select id="myList" aria-label="选择算例记录"></select></div>
+<p id="ownMsg" role="status"></p>
+<progress id="ownBar" hidden></progress>
+<div id="ownResults" hidden>
+<h3 id="ownSolver"></h3>
+<div id="ownCards" class="cards"></div>
+<div class="grid"><select aria-label="物理量" id="ownField"></select><select aria-label="切面" id="ownPlane"><option>横截面</option><option>纵截面</option><option>水平面</option></select><select aria-label="位置" id="ownSlice"><option>前部</option><option selected>中间</option><option>后部</option></select></div>
+<img id="ownPlot" alt="自定义模型截面">
+<div class="grid"><button id="ownImage">保存云图</button><button id="ownCsv">全场数据</button><button id="ownZip">原生算例</button><button id="ownLog">求解日志</button></div>
+<details><summary>末步初始残差</summary><div id="ownRes"></div></details>
+</div>
+<button id="ownDelete" hidden>删除算例</button>
+</details></section>
+
 <div class="layout">
 <form id="model">
 <label hidden id="variants">设计组合<select id="variant"></select></label>

@@ -547,7 +547,7 @@ function defaultRows(limit){
 async function runWorkflow(all=false){
   try{
     if($('runMode').value==='formal_cfd'){
-      if(all){location.href='cfd.html?batch&v=4';return}
+      if(all){location.href='cfd.html?batch&v=6';return}
       await formal();return;
     }
     const max=n('maxCases')||Infinity;
@@ -593,6 +593,15 @@ applySeason('winter',true);updateProjectType();showSaved();sync('E1-W01-F1');ins
 const code=new URLSearchParams(location.search).get('case');
 if(code){$('winterCode').value=code;loadWinter().catch(e=>toast(e.message,true))}
 async function formal(){
+ const src=$('localFile').files[0];
+ if(src){
+  if(!/\.(obj|stl|zip)$/i.test(src.name))throw Error('正式求解请上传 STL、OBJ 或 OpenFOAM ZIP');
+  const db=await new Promise((ok,fail)=>{const r=indexedDB.open('workbenchFiles',1);r.onupgradeneeded=()=>r.result.createObjectStore('inputs');r.onerror=()=>fail(Error('浏览器无法暂存文件，请从求解页直接上传'));r.onsuccess=()=>ok(r.result)});
+  const id=Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-');
+  await new Promise((ok,fail)=>{const t=db.transaction('inputs','readwrite');t.objectStore('inputs').put({file:src,units:$('geometryUnits').value,temp:n('inletTemp'),rh:n('inletRh'),wall:n('wallTemp'),steps:n('iterations')},id);t.oncomplete=ok;t.onabort=()=>fail(Error('请从求解页直接上传'))});db.close();
+  location.href='cfd.html?upload='+id;return
+ }
+
  if($('projectType').value!=='henhouse')throw Error('正式计算使用邯郸鸡舍原网格');
  validate();
  const d=readForm(),f=d.fans,w=d.window_components,p=d.cooling_pad_model;
@@ -613,7 +622,7 @@ async function formal(){
  }
  changes.choices=choices;
  changes.truncated=groups.length*f.speed_ratio.length>choices.length;
- sessionStorage.setItem('foamDesign',JSON.stringify(changes));location.href='cfd.html?design&v=4';
+ sessionStorage.setItem('foamDesign',JSON.stringify(changes));location.href='cfd.html?design&v=6';
 }
 const shareBtn=document.createElement('button');
 shareBtn.className='secondary';shareBtn.textContent='分享结果';

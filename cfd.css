@@ -42,3 +42,17 @@ h1{font-size:21px}.line{gap:4px}h3{font-size:15px}
 #actions{position:sticky;bottom:0;padding:8px 0 calc(8px + env(safe-area-inset-bottom));background:white}
 #fan{gap:3px}
 }
+
+.own{margin-top:12px;padding:0 16px;overflow-wrap:anywhere}
+#importPanel{border:0}
+#importPanel>summary{font-size:16px;color:#11594f}
+#myJob{border:0;padding:8px 0}
+#myJob label,#ownBox{margin-bottom:10px}
+#myJob .grid label{margin-bottom:0}
+#ownSolver{font-size:15px;overflow-wrap:anywhere}
+#ownRes{white-space:pre-wrap}
+#submitOwn,#myList{width:100%}
+#ownDelete{margin-bottom:12px}
+#ownPlot{max-width:840px;display:block;margin:auto}
+#filename,#ownMsg{word-break:break-word}
+@media(min-width:740px){#myJob .grid{grid-template-columns:repeat(4,1fr)}#ownResults .grid{grid-template-columns:repeat(4,1fr)}}

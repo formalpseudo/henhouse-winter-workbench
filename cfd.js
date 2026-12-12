@@ -18,16 +18,23 @@ async function fetchWithin(url,options={},ms=12000){
  if(!r.ok)throw Error('连接失败');return new Uint8Array(await r.arrayBuffer())}finally{clearTimeout(timer)}
 }
 async function locate(){
- const sources=['https://raw.githubusercontent.com/'+repo+'/codex/cfd-address/relay.json?ts='+Math.floor(Date.now()/30000),'https://api.github.com/repos/'+repo+'/contents/relay.json?ref=codex%2Fcfd-address','./relay-initial.json'];
+ const sources=['https://raw.githubusercontent.com/'+repo+'/codex/cfd-address/relay.json?ts='+Math.floor(Date.now()/30000),'https://api.github.com/repos/'+repo+'/contents/relay.json?ref=codex%2Fcfd-address','./relay-initial.json?v=3'];
  const fetchURL=async i=>{
   let info=JSON.parse(dec.decode(await fetchWithin(sources[i],{},5500)));
   if(info.content)info=JSON.parse(atob(info.content));
   if(!/^https:\/\/[a-z0-9-]+(?:\.app)?\.lhr\.life$/.test(info.address))throw Error();
   return info.address;
  };
- const request=async i=>{const url=await fetchURL(i);const data=await send(url,{op:'ping'},9000);if(!data.ready)throw Error();return [url,data.expires]};
- try{[base,expire]=await Promise.any([request(0),request(2)])}
- catch{[base,expire]=await request(1)}
+ const attempted=new Set();
+ async function check(url){
+  if(!/^https:\/\/[a-z0-9-]+(?:\.app)?\.lhr\.life$/.test(url)||attempted.has(url))return false;
+  attempted.add(url);
+  try{const reply=await send(url,{op:'ping'},8500);if(reply.ready){base=url;expire=reply.expires;store('activeHost',url);return true}}catch{}
+  return false;
+ }
+ if(await check(stored('activeHost')))return;
+ for(const i of [2,0,1]){try{if(await check(await fetchURL(i)))return}catch{}}
+ throw Error('连接失败');
 }
 async function send(url,data,ms=30000){
  const iv=rand(12),body=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:enc.encode('job')},aes,enc.encode(JSON.stringify(data))));
@@ -178,7 +185,7 @@ async function changeCut(){
  $('plot').hidden=true;activeCut=null;$('image').disabled=true;text('message','载入截面');
  try{
   const data=cuts[key]||await api({op:'plane',job:entry.job,direction:dir,i,j});
-  if(seq!==cutOrder||entry!==selected())return;
+  if(seq!==cutOrder||entry!==selected()||!current)return;
   cuts[key]=data;
   $('pos').replaceChildren(...data.positions.map((v,i)=>new Option(v+' m',i)));
   $('pos').value=String(i);text('message','');
@@ -219,9 +226,18 @@ function draw(){
 }
 $('dir').onchange=changeCut;$('pos').onchange=$('variable').onchange=changeCut;
 $('image').onclick=()=>{const a=document.createElement('a');a.href=$('plot').src;a.download=seasons[current.inputs.season]+$('variable').value+$('dir').selectedOptions[0].text+$('pos').selectedOptions[0].text+'.png';a.click()};
-$('export').onclick=()=>{
+$('export').onclick=async()=>{
  const a=current;const rows=[['季节','步数','残差达标','排风量 m3/s','进排风差 %'],[seasons[a.inputs.season],a.steps,a.passed?'是':'否',a.qo,a.imbalance],[],['区域','温度 °C','相对湿度 %','风速 m/s','静压 Pa'],['体积平均',...a.means],...a.zones.map((z,i)=>[['下部','中部','上部'][Math.floor(i/3)]+['湿帘端','中段','风机端'][i%3],...z]),[],...Object.entries(a.inputs).map(([k,v])=>[params[k]?.[0]||k,Array.isArray(v)?v.join(' '):v])];
- if(activeCut)rows.push([],[$('dir').selectedOptions[0].text,$('pos').selectedOptions[0].text,$('variable').value,'云图色阶近似值'],...activeCut.grid);
+ const key=selected().job,dir=$('dir').value,i=+$('pos').value,j=fields.indexOf($('variable').value);
+ if(activeCut){
+  const label=[$('dir').selectedOptions[0].text,$('pos').selectedOptions[0].text,$('variable').value,units[j]];
+  try{
+   $('export').disabled=true;text('message','正在提取截面数值');
+   const r=await api({op:'plane',direction:dir,i,j,job:key,full:true});
+   if(key!==selected().job)return;
+   rows.push([],label,...r.full);text('message','');
+  }catch(e){text('message','截面下载中断，本次仅导出统计值')}finally{$('export').disabled=false}
+ }
  save('\uFEFF'+rows.map(v=>v.join(',')).join('\r\n'),'通风结果.csv','text/csv;charset=utf-8');
 };
 $('log').onclick=async()=>{try{text('message','读取中');let r=await api({op:'log',job:selected().job,gzip:true});
